@@ -1,7 +1,8 @@
 import os
 from openai import OpenAI
+from types import SimpleNamespace
 from dotenv import load_dotenv
-from utils.utilities import log
+# from utils.utilities import log
 from tools import TOOLS, run_tool
 load_dotenv()
 client = OpenAI(
@@ -9,70 +10,163 @@ client = OpenAI(
     api_key = os.getenv("API_KEY"),
 )
 
-chatHistory = []
+messages = []
 
 MAX_STEPS = 5
 
-chatHistory.append(
+messages.append(
     {
         "role": "system",
         "content": "Act like a Senior Software Engineer who is guiding a fresher & Always answer within 50 words"
     }
 )
 
-while True :
-    user_input = input("\nYou : ")
-
-    if user_input.lower() in ['exit', 'bye', 'quit', 'goodbye'] :
-        break
-
-    chatHistory.append(
-        {
-            "role": "user",
-            "content": user_input
-        }
+def stream_chat(history) :
+    stream = client.chat.completions.create(
+        model=os.getenv("MODEL"),
+        messages=history,
+        tools=TOOLS,
+        stream=True,
     )
 
-    # Chained Tool Calling
-    for step in range(MAX_STEPS) :
+    full_response = ""
+    label_printed = False
+    calls = {} # To store tool_calls used while streaming
 
-        response = client.chat.completions.create(
-            model = os.getenv("MODEL"),
-            messages = chatHistory,
-            tools = TOOLS,
-        )
+    try :
 
-        msg = response.choices[0].message
+        for chunk in stream :
+            if not chunk.choices :
+                continue
+            piece = chunk.choices[0].delta
 
-        if not msg.tool_calls :
+            # 1. Content Streaming : Do we have messge from the LLM
+            if piece.content :
+                if not label_printed :
+                    print("🤖 Assistant : ", end='', flush=True)
+                    label_printed = True
+                
+                print(piece.content, end='', flush=True)
+                full_response += piece.content
+
+            # 2. Tool Calls : Do we have tool_calls from the LLM
+            if piece.tool_calls :
+                for tool_chunk in piece.tool_calls :
+                    obj = calls.setdefault(
+                        tool_chunk.index,
+                        SimpleNamespace(id=None, function=SimpleNamespace(name="", arguments="")),
+                    )
+
+                    if tool_chunk.id :
+                        obj.id = tool_chunk.id
+                    if tool_chunk.function and tool_chunk.function.name :
+                        obj.function.name += tool_chunk.function.name
+                    if tool_chunk.function and tool_chunk.function.arguments :
+                        obj.function.arguments += tool_chunk.function.arguments
+
+    except KeyboardInterrupt:
+        print("{Stopped By You...!}")
+        calls = {}
+
+    call_list = [] # We store them in sorted manner
+    for key in sorted(calls) :
+        call_list.append(calls[key])
+
+    return full_response, call_list
+
+
+        
+
+
+
+def build_tool_calls_payload(tool_calls) :
+    payload = []
+
+    for tc in tool_calls :
+        tool_call_dict = {
+            "id": tc.id,
+            "type": "function",
+            "function": {
+                "name": tc.function.name,
+                "arguments": tc.function.arguments,
+            }
+        }
+        payload.append(tool_call_dict)
+
+    return payload
+try :
+
+    while True :
+        user_input = input("\n↪️  You : ")
+
+        if user_input.lower() in ['exit', 'bye', 'quit', 'goodbye'] :
             break
 
-        log(f"Step {step + 1}: model requested {len(msg.tool_calls)}")
+        messages.append(
+            {
+                "role": "user",
+                "content": user_input
+            }
+        )
 
-        chatHistory.append(msg)
+        # Chained Tool Calling
+        for step in range(MAX_STEPS) :
+            # We are going to stream our response. so we'll create function
+            # That will take user input as parameter and will return tool_calls  & response from that input
 
-        for tool_call in msg.tool_calls :
-            result = run_tool(tool_call)
+            # Why we do like this ? 
+            # We know that when we stream. Our response will get in chunks, interleaved etc
+            # So we don't know which input has used which tool_call and which msg belongs to which input!
+            # In order to do that we'll use help of index... means each response has index associated with it
+            # By using of index we'll match which 1. tool_call used in which msg ? 2. what is the response
+            # 1, 2 are returned from the stream_chat() function
 
-            chatHistory.append({
-                "role": "tool",
-                "tool_call_id": tool_call.id,
-                "content": str(result)
+            full_response, tool_calls = stream_chat(messages)
+            
+
+            # msg = response.choices[0].message
+
+            if not tool_calls :
+                break
+
+            # log(f"Step {step + 1}: model requested {len(tool_calls)}")
+
+            messages.append({
+                "role": "assistant",
+                "content": full_response,
+                "tool_calls": build_tool_calls_payload(tool_calls)
             })
-    else :
-        # Ran out of steps. Model never gave final answer
-        fallback = "Sorry! I couldn't finish this in the step limit"
-        chatHistory.append({
+
+            for tool_call in tool_calls :
+                result = run_tool(tool_call)
+
+                messages.append({
+                    "role": "tool",
+                    "tool_call_id": tool_call.id,
+                    "content": str(result)
+                })
+        else :
+            # Ran out of steps. Model never gave final answer
+            fallback = "Sorry! I couldn't finish this in the step limit"
+            messages.append({
+                "role": "assistant",
+                "content": fallback
+            })
+
+            print("Assistant : ", fallback)
+            continue
+
+        # Store normal assistant response
+        messages.append({
             "role": "assistant",
-            "content": fallback
+            "content": full_response
         })
 
-        print("Assistant : ", fallback)
-        continue
+        if not full_response:
+            print("🤖 Assistant: No response received.")
 
-    chatHistory.append({
-        "role": "assistant",
-        "content": msg.content
-    })
+except KeyboardInterrupt:
+    print("\n🤖 Assistant: Stopped by you!")
 
-    print("Assistant : ", (msg.content or ""))
+finally :
+    print("\n👋 Exiting AI Assistant. Goodbye!")

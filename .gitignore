@@ -2,6 +2,10 @@
 __pycache__/
 *.py[cod]
 
+stream_test.py
+stream_tool_test.py
+raw.txt
+
 
 
 #  * → Matches any filename.

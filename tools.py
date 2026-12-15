@@ -82,12 +82,14 @@ def run_tool(tool_call) :
 
     try:
         func_args = json.loads(tool_call.function.arguments or "{}")
-        log(f"  {func_name}({func_args})")
+        # Deployment Logs
+        # log(f"  {func_name}({func_args})")
         fn = FUNCTION_NAME_TO_FUNCTION_MAP[func_name]
         result = fn(**func_args)
     except Exception as e :
         result = f"Error while running{func_name}: {e}"
 
-    log(f"  ->{result}")
+    # Deployment Log
+    # log(f"  ->{result}")
 
     return str(result)
