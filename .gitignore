@@ -11,6 +11,8 @@ __pycache__/
 # IDE settings
 .vscode/
 
+
+tests/
 stream_test.py
 stream_tool_test.py
 raw.txt
