@@ -1,7 +1,8 @@
-from datetime import datetime
-from utils.utilities import log
 import json
 import requests 
+from rag import search
+from datetime import datetime
+from utils.utilities import log
 
 def get_current_time() :
     return datetime.now().strftime("%d/%m/%Y, %H:%M:%S")
@@ -15,7 +16,27 @@ def get_city_weather(city) :
 def get_city_name():
     return "Bangalore"
 
+def search_knowledge_base(query):
+    results = search(query, top_k=3)
 
+    log(f"📚 Knowledge base search: {query}")
+    for r in results:
+        log(f"   {r['score']:.2f} - {r['source']} #{r['chunk_id']}")
+
+    # We will send all the text in the form of string
+    blocks = []
+
+    for res in results :
+        srcFileName = res["source"]
+        srcChunkId = res["chunk_id"]
+        srcChunkText = res["text"]
+
+        # create a header
+        header = f"[{srcFileName} #{srcChunkId}]"
+        block = f"{header}\n{srcChunkText}"
+        blocks.append(block)
+
+    return '\n\n'.join(blocks)    
 
 
 
@@ -65,6 +86,26 @@ TOOLS = [
             },
         }
     },
+    {
+        # Tool - 4
+        "type": "function",
+        "function": {
+            "name": "search_knowledge_base",
+            "description": "Searches the knowledge base of a company Related to leave, medical, HR, root-cause-analysis etc"
+                            "Use it for any company relateed documents or policies. Finally, Returns the most relevant chunks",
+            
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type" : "string",
+                        "description": "The users question, re-written as short self-contained search query",
+                    }
+                },
+                "required" : ["query"]
+            },
+        }
+    },
 ]
 
 
@@ -72,7 +113,8 @@ TOOLS = [
 FUNCTION_NAME_TO_FUNCTION_MAP = {
     "get_current_time": get_current_time,
     "get_city_weather": get_city_weather,
-    "get_city_name": get_city_name
+    "get_city_name": get_city_name,
+    "search_knowledge_base": search_knowledge_base,
 }
 
 
@@ -83,13 +125,13 @@ def run_tool(tool_call) :
     try:
         func_args = json.loads(tool_call.function.arguments or "{}")
         # Deployment Logs
-        # log(f"  {func_name}({func_args})")
+        log(f"  {func_name}({func_args})")
         fn = FUNCTION_NAME_TO_FUNCTION_MAP[func_name]
         result = fn(**func_args)
     except Exception as e :
-        result = f"Error while running{func_name}: {e}"
+        result = f"Error while running {func_name}: {e}"
 
     # Deployment Log
-    # log(f"  ->{result}")
+    log(f"  ->{result}")
 
     return str(result)
