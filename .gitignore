@@ -17,6 +17,8 @@ stream_test.py
 stream_tool_test.py
 raw.txt
 
+chromadbStorage/
+
 
 #  * → Matches any filename.
 #  .pyc → Compiled Python bytecode files.

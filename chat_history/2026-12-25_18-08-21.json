@@ -1,0 +1,14 @@
+{
+  "title": "I'm exlporing RAG, chromadb, Knowledge b",
+  "updatedAt": "2026-12-25_18-08-21",
+  "messages": [
+    {
+      "role": "user",
+      "content": "I'm exlporing RAG, chromadb, Knowledge base is this Agentic AI ?"
+    },
+    {
+      "role": "assistant",
+      "content": "RAG (Retrieval-Augmented Generation) and ChromaDB are components used in Agentic AI systems to retrieve and store knowledge. The knowledge base acts as a reference for information, but Agentic AI refers to the autonomous system that processes this data. (General knowledge)"
+    }
+  ]
+}

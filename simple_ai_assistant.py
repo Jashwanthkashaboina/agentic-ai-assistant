@@ -3,6 +3,7 @@ from openai import OpenAI
 from dotenv import load_dotenv
 from utils.utilities import log
 from types import SimpleNamespace
+from chat_history.memory import list_chats, load_chat, save_chat
 
 # from utils.utilities import log
 from tools import TOOLS, run_tool
@@ -12,26 +13,25 @@ client = OpenAI(
     api_key = os.getenv("API_KEY"),
 )
 
-messages = []
+SYSTEM_PROMPT = {
+    "role": "system",
+    "content": (
+        "You are a helpful, humble assistant for Zorvex Technologies employees. "
+        "Answer general questions (programming, science, advice) from your own knowledge. "
+        "Use get_current_time, get_city_weather and get_user_city only for the current time, the weather, or the user's city. "
+        "For ANY question about Zorvex policies, benefits, leave, medical cover, HR, hiring, tech processes, incident reports or travel expenses, "
+        "you MUST first call search_knowledge_base. "
+        "Answer company questions ONLY from the text that search_knowledge_base returns. Do not use outside knowledge for company facts. "
+        "After the answer, cite the source like (leave_policy.txt #3). "
+        "If the returned text does not contain the answer, say exactly: I could not find this in the knowledge base. "
+        "Keep answers under 100 words."
+    ),
+}
+
+messages = [SYSTEM_PROMPT]
+chat_file_path = None
 
 MAX_STEPS = 5
-
-messages.append(
-    {
-        "role": "system",
-        "content": (
-            "You are a helpful, humble assistant for Zorvex Technologies employees. "
-            "Answer general questions (programming, science, advice) from your own knowledge. "
-            "Use get_current_time, get_city_weather and get_user_city only for the current time, the weather, or the user's city. "
-            "For ANY question about Zorvex policies, benefits, leave, medical cover, HR, hiring, tech processes, incident reports or travel expenses, "
-            "you MUST first call search_knowledge_base. "
-            "Answer company questions ONLY from the text that search_knowledge_base returns. Do not use outside knowledge for company facts. "
-            "After the answer, cite the source like (leave_policy.txt #3). "
-            "If the returned text does not contain the answer, say exactly: I could not find this in the knowledge base. "
-            "Keep answers under 100 words."
-        ),
-    }
-)
 
 def stream_chat(history) :
     stream = client.chat.completions.create(
@@ -87,8 +87,6 @@ def stream_chat(history) :
     return full_response, call_list
 
 
-        
-
 
 
 def build_tool_calls_payload(tool_calls) :
@@ -106,13 +104,112 @@ def build_tool_calls_payload(tool_calls) :
         payload.append(tool_call_dict)
 
     return payload
+
+
+# Print the saved chats as numbered list
+
+def show_chats(chats):
+
+    chat_num = 1
+
+    for chat in chats:
+        print(
+            f"{chat_num}. {chat['title']} "
+            f"({chat['count']} messages) "
+            f"(Last UpdatedAt: {chat['updatedAt']})"
+        )
+
+        chat_num += 1
+
+
+
+
 try :
 
+    # Before starting new chat. Ask the user to Do you want to resume old chat ?
+    prev_chats = list_chats()
+
+    if prev_chats :
+        last_chat = prev_chats[0]
+        answer = input(f"Want to resume your old chat {last_chat["title"]}:  (Y/N)")
+
+        if answer.upper() == 'Y' :
+            data = load_chat(last_chat["path"])
+            if data is not None:
+                messages = [SYSTEM_PROMPT] + data["messages"]
+                chat_file_path = last_chat["path"]
+                print(f"🔁 Resumed: {last_chat["title"]} ({len(data["messages"])}) messages")
+
+    # Chat Loop Starts
     while True :
         user_input = input("\n↪️  You : ")
 
         if user_input.lower() in ['exit', 'bye', 'quit', 'goodbye'] :
             break
+
+        # Now user can give commands like /new, /resume, /NEW, /RESUME
+
+        command = user_input.strip().lower()
+
+        if command == '/new' :
+            messages=[SYSTEM_PROMPT]
+            chat_file_path = None
+            print("Started a New Chat...")
+            continue
+
+
+        # To see all available chats
+        if command == '/chats':
+            chats = list_chats()
+
+            if chats:
+                show_chats(chats)
+            else:
+                print("No saved chats available.")
+
+            continue
+
+        
+        if command == '/resume':
+
+            chats = list_chats()
+
+            if not chats:
+                print("No chats to resume")
+                continue
+
+            show_chats(chats)
+
+            choice = input(
+                "Enter the chat number (Press Enter to cancel): "
+            ).strip()
+
+            if not choice:
+                continue
+
+            try:
+                choice = int(choice)
+            except ValueError:
+                print("Invalid input")
+                continue
+
+            if choice < 1 or choice > len(chats):
+                print("Invalid Choice")
+                continue
+
+            selected_chat = chats[choice - 1]
+            data = load_chat(selected_chat["path"])
+
+            if data is not None:
+                messages = [SYSTEM_PROMPT] + data["messages"]
+                chat_file_path = selected_chat["path"]
+
+                print(
+                    f"Resumed {selected_chat['title']} "
+                    f"({len(data['messages'])} messages)"
+                )
+                continue
+
 
         messages.append(
             {
@@ -166,6 +263,7 @@ try :
             })
 
             print("Assistant : ", fallback)
+            chat_file_path = save_chat(chat_file_path, messages[1:])
             continue
 
         # Store normal assistant response
@@ -173,6 +271,7 @@ try :
             "role": "assistant",
             "content": full_response
         })
+        chat_file_path = save_chat(chat_file_path, messages[1:])
 
         if not full_response:
             print("🤖 Assistant: No response received.")

@@ -23,7 +23,7 @@ def search_knowledge_base(query):
     for r in results:
         log(f"   {r['score']:.2f} - {r['source']} #{r['chunk_id']}")
 
-    # We will send all the text in the form of string
+    # We will combine all chunks in to a string and send it to LLM
     blocks = []
 
     for res in results :
@@ -82,7 +82,6 @@ TOOLS = [
             "parameters":{
                 "type": "object",
                 "properties": {},
-                
             },
         }
     },

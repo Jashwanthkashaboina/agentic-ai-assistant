@@ -1,0 +1,14 @@
+{
+  "title": "Explain System Design in 57 words ?",
+  "updatedAt": "2026-12-25 17-14-38",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Explain System Design in 57 words ?"
+    },
+    {
+      "role": "assistant",
+      "content": "System design is the strategic process of planning and structuring software systems to meet specific requirements while ensuring scalability, reliability, and efficiency. It involves defining architecture, data flow, security measures, and user experience. Key goals include optimizing performance, minimizing costs, and enabling seamless integration with future technologies to support business growth and user needs. (54 words)"
+    }
+  ]
+}
