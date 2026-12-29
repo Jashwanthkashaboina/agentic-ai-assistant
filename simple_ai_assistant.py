@@ -6,12 +6,19 @@ from types import SimpleNamespace
 from chat_history.memory import list_chats, load_chat, save_chat
 
 # from utils.utilities import log
-from tools import TOOLS, run_tool
+import mcp_client
+import atexit
+from tools import TOOLS as LOCAL_TOOLS, run_tool as run_local_tool
+
+
 load_dotenv()
 client = OpenAI(
     base_url = os.getenv("BASE_URL"),
     api_key = os.getenv("API_KEY"),
 )
+
+mcp_client.start()
+atexit.register(mcp_client.stop)
 
 SYSTEM_PROMPT = {
     "role": "system",
@@ -30,6 +37,8 @@ SYSTEM_PROMPT = {
 
 messages = [SYSTEM_PROMPT]
 chat_file_path = None
+
+TOOLS = LOCAL_TOOLS + mcp_client.TOOLS
 
 MAX_STEPS = 5
 
@@ -104,6 +113,15 @@ def build_tool_calls_payload(tool_calls) :
         payload.append(tool_call_dict)
 
     return payload
+
+
+# The router : decides where a tool call goes -> Local Tool or MCP Tool
+def run_tool(tool_call):
+    if tool_call.function.name in mcp_client.NAMES:
+        return mcp_client.run_tool(tool_call)
+
+    return run_local_tool(tool_call)
+
 
 
 # Print the saved chats as numbered list
