@@ -9,7 +9,8 @@ from fastmcp.client.transports import StdioTransport
 from utils.utilities import log
 
 SERVER_FILE = str(Path("mcp_servers/utilityServer.py").resolve())
-
+# We store Tools in this list. Because...
+# These definitions are passed to the LLM so it knows which tools are available.
 TOOLS = []
 NAMES = set()
 
@@ -19,6 +20,9 @@ _client = None
 
 # Hand a job to the helper thread and wait for the answer
 def _run(coroutine) :
+    # asyncio.run_coroutine_threadsafe(coroutine, _loop) 
+    # ---> This will return concurrent.futures.Future object
+    # .result() = This waits until the coroutine finishes and returns its result.
     return asyncio.run_coroutine_threadsafe(coroutine, _loop).result()
 
 # Pull the plain text out of a tool result
@@ -33,6 +37,8 @@ def _result_to_text(result):
 
 # Turn MCP tool into a format that our func expects
 def _reformatTool(tool):
+    # MCP server exposes tools using the MCP tool-definition format
+    # we convert the MCP tool definition into the format expected by the LLM
     return {
         "type": "function",
         "function": {
@@ -43,6 +49,8 @@ def _reformatTool(tool):
     }
 
 async def _connect():
+    print("Executing in:", threading.current_thread().name)
+
     transport = StdioTransport(command=sys.executable, args=[SERVER_FILE], keep_alive=False)
     client = Client(transport)
     await client.__aenter__()
@@ -52,8 +60,14 @@ async def _connect():
 def start():
     global _loop, _client
 
+    print("Main Thread:", threading.current_thread().name)
+
     _loop = asyncio.new_event_loop()
     threading.Thread(target=_loop.run_forever, daemon=True).start()
+
+    print("Current Threads:")
+    for t in threading.enumerate():
+        print(f"Thread: {t.name}, Alive: {t.is_alive()}")
 
     _client = _run(_connect())
 
@@ -79,7 +93,7 @@ def run_tool(tool_call):
     log(f"  ->{text}")
     return text
 
-# Close the connection, so that server
+# Close the connection
 def stop():
     global _client
 

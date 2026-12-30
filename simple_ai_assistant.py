@@ -3,6 +3,7 @@ from openai import OpenAI
 from dotenv import load_dotenv
 from utils.utilities import log
 from types import SimpleNamespace
+import long_term_memory
 from chat_history.memory import list_chats, load_chat, save_chat
 
 # from utils.utilities import log
@@ -31,9 +32,27 @@ SYSTEM_PROMPT = {
         "Answer company questions ONLY from the text that search_knowledge_base returns. Do not use outside knowledge for company facts. "
         "After the answer, cite the source like (leave_policy.txt #3). "
         "If the returned text does not contain the answer, say exactly: I could not find this in the knowledge base. "
+        "when user tells ONE lasting thing about them such as their name "
+        "or how they want answers like short & crisp, detailed format, "
+        "These details should be remembered for future chats. Call remember_facts once. "
+        "Don't use it for questions or one-time requests. "
         "Keep answers under 100 words."
     ),
 }
+
+
+long_term_memory.init_db()
+saved_facts = long_term_memory.list_facts()
+
+if saved_facts :
+    lines = ""
+
+    for row in saved_facts :
+        fact = row[1]
+        lines = lines + "-" + fact + "\n"
+    
+    SYSTEM_PROMPT["content"] += "\n\nKnown facts about the user\n\n" + lines
+
 
 messages = [SYSTEM_PROMPT]
 chat_file_path = None
@@ -149,14 +168,20 @@ try :
 
     if prev_chats :
         last_chat = prev_chats[0]
-        answer = input(f"Want to resume your old chat {last_chat["title"]}:  (Y/N)")
+        answer = input(
+            f"Want to resume your old chat: {last_chat['title']} (Y/N)"
+        )
+
 
         if answer.upper() == 'Y' :
             data = load_chat(last_chat["path"])
             if data is not None:
                 messages = [SYSTEM_PROMPT] + data["messages"]
                 chat_file_path = last_chat["path"]
-                print(f"🔁 Resumed: {last_chat["title"]} ({len(data["messages"])}) messages")
+                print(
+                    f"🔁 Resumed: {last_chat['title']} "
+                    f"({len(data['messages'])} messages)"
+                )
 
     # Chat Loop Starts
     while True :
@@ -173,6 +198,11 @@ try :
             messages=[SYSTEM_PROMPT]
             chat_file_path = None
             print("Started a New Chat...")
+            continue
+
+        if command == "/memory":
+            facts = long_term_memory.list_facts()
+            print("\n".join(f"{fact_id}. {fact}" for fact_id, fact in facts) or "No saved facts yet.")
             continue
 
 
@@ -222,10 +252,7 @@ try :
                 messages = [SYSTEM_PROMPT] + data["messages"]
                 chat_file_path = selected_chat["path"]
 
-                print(
-                    f"Resumed {selected_chat['title']} "
-                    f"({len(data['messages'])} messages)"
-                )
+                print(f"🔄 Resumed [{selected_chat['title']}] ({len(data['messages'])} messages)")
                 continue
 
 
@@ -281,6 +308,7 @@ try :
             })
 
             print("Assistant : ", fallback)
+            # At 0th index system prompt is present
             chat_file_path = save_chat(chat_file_path, messages[1:])
             continue
 

@@ -2,6 +2,7 @@ import json
 import requests 
 from rag import search
 from utils.utilities import log
+import long_term_memory
 
 def get_city_weather(city) :
     url = f"https://wttr.in/{city}"
@@ -32,10 +33,13 @@ def search_knowledge_base(query):
     return '\n\n'.join(blocks)    
 
 
+def remember_facts(fact):
+    long_term_memory.add_fact(fact)
+    return f"Saved {fact} to Memory."
+
 
 TOOLS = [
     {
-        # Tool - 2
         "type": "function",
         "function": {
             "name": "get_city_weather",
@@ -55,7 +59,6 @@ TOOLS = [
         }
     },
     {
-        # Tool - 4
         "type": "function",
         "function": {
             "name": "search_knowledge_base",
@@ -74,6 +77,27 @@ TOOLS = [
             },
         }
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "remember_facts",
+            "description": (
+                "Save one lasting fact about the user, such as their name "
+                "or preferred answer style. Do not use it for questions "
+                "or one-time requests."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "fact": {
+                        "type": "string",
+                        "description": "The lasting fact to remember."
+                    }
+                },
+                "required": ["fact"]
+            }
+        }
+    }
 ]
 
 
@@ -81,6 +105,7 @@ TOOLS = [
 FUNCTION_NAME_TO_FUNCTION_MAP = {
     "get_city_weather": get_city_weather,
     "search_knowledge_base": search_knowledge_base,
+    "remember_facts": remember_facts,
 }
 
 
@@ -93,7 +118,9 @@ def run_tool(tool_call) :
         # Deployment Logs
         log(f"  {func_name}({func_args})")
         fn = FUNCTION_NAME_TO_FUNCTION_MAP[func_name]
-        result = fn(**func_args)
+        # It unpacks the dictionary into keyword arguments.
+        # The function executes and its return value is stored in result
+        result = fn(**func_args) # In Python, ** is used for dictionary unpacking.
     except Exception as e :
         result = f"Error while running {func_name}: {e}"
 

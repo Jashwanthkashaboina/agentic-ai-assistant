@@ -1,0 +1,41 @@
+{
+  "title": "Heyy! My name is Kanya Rasi ",
+  "updatedAt": "2026-12-30_19-25-16",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Heyy! My name is Kanya Rasi "
+    },
+    {
+      "role": "assistant",
+      "content": "",
+      "tool_calls": [
+        {
+          "id": "call_7cmuwq78",
+          "type": "function",
+          "function": {
+            "name": "remember_facts",
+            "arguments": "{\"fact\":\"Name: Kanya Rasi\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_7cmuwq78",
+      "content": "Saved Name: Kanya Rasi to Memory."
+    },
+    {
+      "role": "assistant",
+      "content": "Hello Kanya! I'm glad to meet you. How can I assist you today? \ud83d\ude0a"
+    },
+    {
+      "role": "user",
+      "content": "I Love coding! I've done DSA, Developement, CI/CD, Docker and projects etc. "
+    },
+    {
+      "role": "assistant",
+      "content": "Great to hear your skills! Here's a dry run for a CI/CD pipeline: 1. Code commit \u2192 2. Build \u2192 3. Test \u2192 4. Deploy. Simple and efficient. Let me know if you'd like more details! \ud83d\ude0a"
+    }
+  ]
+}
